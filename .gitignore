@@ -1,0 +1,63 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# local env files
+.env*.local
+.env
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# prisma
+/prisma/migrations
+/prisma/dev.db
+
+# exclude markdown documentation files (keep README.md)
+BUILD_COMPLETE.md
+COMPLETION_SUMMARY.md
+CRITICAL_FIXES_SUMMARY.md
+FIX_POWERSHELL.md
+FLAWS_AND_IMPROVEMENTS.md
+IMPLEMENTATION_STATUS.md
+LAUNCH_CHECKLIST.md
+NEXT_STEPS.md
+QUICK_START.md
+README_AMP_BUILD.md
+README_SETUP.md
+RESUME_PROJECT_DESCRIPTION.md
+SETUP_INSTRUCTIONS.md
+VC_PRESENTATION_*.md
+
+
+
+
+
+
+
+
+

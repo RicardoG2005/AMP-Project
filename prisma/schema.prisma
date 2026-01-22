@@ -1,0 +1,311 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Enums converted to strings for SQLite compatibility
+// Use these values: UserRole: "CONSUMER" | "HOST" | "ADMIN"
+// TicketType: "GA1" | "GA2" | "GA3" | "VIP"
+// Gender: "MALE" | "FEMALE" | "OTHER"
+// PartyStatus: "DRAFT" | "ACTIVE" | "SOLD_OUT" | "CANCELLED" | "COMPLETED"
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  firstName     String
+  lastName      String
+  phone         String?
+  role          String    @default("CONSUMER")
+  hostRating    Float?    // Average rating for hosts
+  totalParties  Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  hostedParties Party[]           @relation("HostParties")
+  purchases     Transaction[]
+  priceAlerts   PriceAlert[]
+  budgetSettings BudgetSetting[]
+  ratings       PartyRating[]
+  waitlistEntries Waitlist[]
+}
+
+model Party {
+  id              String      @id @default(cuid())
+  hostId          String
+  title           String
+  description     String
+  venue           String
+  address         String
+  city            String
+  state           String
+  zipCode         String
+  startDate       DateTime
+  endDate         DateTime
+  capacity        Int
+  currentTickets  Int         @default(0)
+  status          String      @default("DRAFT")
+  imageUrl        String?
+  
+  // Pricing settings
+  basePrice       Float
+  minPrice        Float
+  maxPrice        Float
+  vipPrice        Float?
+  malePrice       Float?
+  femalePrice     Float?
+  
+  // Analytics
+  totalImpressions Int        @default(0)
+  totalViews       Int        @default(0)
+  conversionRate   Float      @default(0)
+  
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  // Relations
+  host            User                @relation("HostParties", fields: [hostId], references: [id])
+  tickets         Ticket[]
+  transactions    Transaction[]
+  pricingHistory  PricingHistory[]
+  analytics       PartyAnalytics[]
+  priceAlerts     PriceAlert[]
+  budgetSettings  BudgetSetting[]
+  competitorAnalyses CompetitorAnalysis[] @relation("PartyCompetitors")
+  competitorOf    CompetitorAnalysis[]    @relation("CompetitorParties")
+  ratings         PartyRating[]
+  priceChangeRequests PriceChangeRequest[]
+  waitlistEntries Waitlist[]
+
+  @@index([hostId])
+  @@index([status])
+  @@index([startDate])
+  @@index([city, status, startDate])
+}
+
+model Ticket {
+  id              String     @id @default(cuid())
+  partyId         String
+  type            String
+  gender          String?
+  currentPrice    Float
+  originalPrice   Float
+  quantity        Int        @default(1)
+  available       Int
+  sold            Int        @default(0)
+  
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  // Relations
+  party           Party          @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  transactions    Transaction[]
+  pricingHistory  TicketPricingHistory[]
+  priceChangeRequests PriceChangeRequest[]
+
+  @@index([partyId])
+  @@index([type])
+}
+
+model Transaction {
+  id              String      @id @default(cuid())
+  userId          String
+  partyId         String
+  ticketId        String
+  quantity        Int
+  pricePerTicket  Float
+  totalPrice      Float
+  paymentStatus   String      @default("pending")
+  createdAt       DateTime    @default(now())
+
+  // Relations
+  user            User        @relation(fields: [userId], references: [id])
+  party           Party       @relation(fields: [partyId], references: [id])
+  ticket          Ticket      @relation(fields: [ticketId], references: [id])
+
+  @@index([userId])
+  @@index([partyId])
+  @@index([createdAt])
+}
+
+model PartyRating {
+  id              String      @id @default(cuid())
+  userId          String
+  partyId         String
+  rating          Int         // 1-5
+  comment         String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  // Relations
+  user            User        @relation(fields: [userId], references: [id])
+  party           Party       @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, partyId]) // One rating per user per party
+  @@index([partyId])
+  @@index([userId])
+}
+
+model PricingHistory {
+  id              String      @id @default(cuid())
+  partyId         String
+  timestamp       DateTime    @default(now())
+  traffic         Int
+  impressions     Int
+  views           Int
+  conversionRate  Float
+  timeOfDay       Int         // Hour of day (0-23)
+  suggestedPrice  Float
+  actualPrice     Float
+  hostReputation  Float
+
+  // Relations
+  party           Party       @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@index([partyId, timestamp])
+}
+
+model TicketPricingHistory {
+  id              String      @id @default(cuid())
+  ticketId        String
+  timestamp       DateTime    @default(now())
+  price           Float
+  traffic         Int
+  impressions     Int
+  conversionRate  Float
+
+  // Relations
+  ticket          Ticket      @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, timestamp])
+}
+
+model PriceAlert {
+  id              String      @id @default(cuid())
+  userId          String
+  partyId         String
+  ticketType      String
+  targetPrice     Float
+  priceDirection  String      // "below" or "above"
+  notified        Boolean     @default(false)
+  createdAt       DateTime    @default(now())
+  notifiedAt      DateTime?
+
+  // Relations
+  user            User        @relation(fields: [userId], references: [id])
+  party           Party       @relation(fields: [partyId], references: [id])
+
+  @@index([userId])
+  @@index([partyId])
+  @@index([notified])
+}
+
+model BudgetSetting {
+  id              String      @id @default(cuid())
+  userId          String
+  partyId         String?
+  ticketType      String
+  timeOfDay       Int?        // Hour of day (0-23), null for all day
+  minPrice        Float
+  maxPrice        Float
+  active          Boolean     @default(true)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  // Relations
+  user            User        @relation(fields: [userId], references: [id])
+  party           Party?      @relation(fields: [partyId], references: [id])
+
+  @@index([userId])
+  @@index([partyId])
+}
+
+model PartyAnalytics {
+  id              String      @id @default(cuid())
+  partyId         String
+  date            DateTime    @default(now())
+  hour            Int
+  traffic         Int
+  impressions     Int
+  views           Int
+  conversions     Int
+  conversionRate  Float
+  avgPrice        Float
+  revenue         Float
+
+  // Relations
+  party           Party       @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@index([partyId, date, hour])
+}
+
+model CompetitorAnalysis {
+  id              String      @id @default(cuid())
+  partyId         String
+  competitorPartyId String
+  date            DateTime    @default(now())
+  competitorTraffic Int
+  competitorPrice Float
+  suggestedAction String      // "lower", "raise", "maintain"
+  suggestedPrice  Float
+
+  // Relations
+  party           Party       @relation("PartyCompetitors", fields: [partyId], references: [id], onDelete: Cascade)
+  competitor      Party       @relation("CompetitorParties", fields: [competitorPartyId], references: [id], onDelete: Cascade)
+
+  @@index([partyId])
+  @@index([competitorPartyId])
+  @@index([date])
+}
+
+model PriceChangeRequest {
+  id              String      @id @default(cuid())
+  partyId         String
+  ticketId        String?
+  currentPrice    Float
+  suggestedPrice  Float
+  reasoning       String      // JSON array of reasoning strings
+  status          String      @default("PENDING") // PENDING, APPROVED, REJECTED, EXPIRED
+  createdAt       DateTime    @default(now())
+  expiresAt       DateTime    // Request expires after 1 hour
+  respondedAt     DateTime?
+  
+  // Relations
+  party           Party       @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  ticket          Ticket?     @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  
+  @@index([partyId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Waitlist {
+  id              String      @id @default(cuid())
+  userId          String
+  partyId         String
+  targetPrice     Float       // Max amount user is willing to pay
+  position        Int         // Position in waitlist (for demo, can be random)
+  ticketType      String?     // Optional: specific ticket type (GA, VIP, etc.)
+  status          String      @default("PENDING") // PENDING, NOTIFIED, CONVERTED, CANCELLED
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime   @updatedAt
+  notifiedAt      DateTime?
+
+  // Relations
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  party           Party       @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, partyId, ticketType]) // One waitlist entry per user per party per ticket type
+  @@index([partyId])
+  @@index([userId])
+  @@index([status])
+  @@index([position])
+}
