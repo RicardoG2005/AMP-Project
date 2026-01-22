@@ -37,7 +37,7 @@ next-env.d.ts
 /prisma/migrations
 /prisma/dev.db
 
-# exclude markdown documentation files (keep README.md)
+# exclude status/notes/presentation files (keep README and project docs)
 BUILD_COMPLETE.md
 COMPLETION_SUMMARY.md
 CRITICAL_FIXES_SUMMARY.md
@@ -46,11 +46,7 @@ FLAWS_AND_IMPROVEMENTS.md
 IMPLEMENTATION_STATUS.md
 LAUNCH_CHECKLIST.md
 NEXT_STEPS.md
-QUICK_START.md
-README_AMP_BUILD.md
-README_SETUP.md
 RESUME_PROJECT_DESCRIPTION.md
-SETUP_INSTRUCTIONS.md
 VC_PRESENTATION_*.md
 
 
